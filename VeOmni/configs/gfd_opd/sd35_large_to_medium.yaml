@@ -1,0 +1,102 @@
+# GFD-OPD: SD3.5 Large (three Flow-GRPO experts) -> SD3.5 Medium.
+# Launch: bash train.sh tasks/gfd_opd/train_sd35.py configs/gfd_opd/sd35_large_to_medium.yaml
+#
+# Paper recipe: guided_cfg 4.5, lambda_val 1.25 with the Medium base as reference,
+# 10-step cps rollout with a 2-step window in [0, 7], noise level 0, 48 prompts per step
+# (micro_batch_size 6 x 8 GPUs), lr 5e-6 constant, 1500 steps.
+
+model:
+  model_path: stabilityai/stable-diffusion-3.5-medium/transformer
+  vae_path: stabilityai/stable-diffusion-3.5-medium/vae
+  text_encoder_path: stabilityai/stable-diffusion-3.5-medium/text_encoder
+  text_encoder_2_path: stabilityai/stable-diffusion-3.5-medium/text_encoder_2
+  text_encoder_3_path: stabilityai/stable-diffusion-3.5-medium/text_encoder_3
+  clip_tokenizer_path: stabilityai/stable-diffusion-3.5-medium/tokenizer
+  clip_tokenizer_2_path: stabilityai/stable-diffusion-3.5-medium/tokenizer_2
+  t5_tokenizer_path: stabilityai/stable-diffusion-3.5-medium/tokenizer_3
+  scheduler_path: stabilityai/stable-diffusion-3.5-medium/scheduler
+  clip_max_length: 77
+  t5_max_sequence_length: 154
+  ops_implementation:
+    attn_implementation: flash_attention_2
+    moe_implementation: eager
+    cross_entropy_loss_implementation: eager
+    rms_norm_implementation: eager
+    swiglu_mlp_implementation: eager
+    rotary_pos_emb_implementation: eager
+    load_balancing_loss_implementation: eager
+  optimizer:
+    type: adamw
+    lr: 5.0e-6
+    lr_min: 1.0e-7
+    lr_start: 1.0e-8
+    lr_warmup_ratio: 0.05
+    lr_decay_style: constant
+    weight_decay: 0.01
+    max_grad_norm: 1.0
+  accelerator:
+    init_device: meta
+    gradient_checkpointing:
+      enable: true
+    fsdp_config:
+      fsdp_mode: fsdp2
+      mixed_precision:
+        enable: true
+        cast_forward_inputs: false
+
+# RL-tuned SD3.5 Large experts, visited round-robin with their own prompt sets.
+teachers:
+  - name: geneval
+    model_path: ckpts/sd35_large_grpo_geneval/transformer
+    prompt_path: data/geneval/train_metadata.jsonl
+    guided_cfg: 4.5
+  - name: ocr
+    model_path: ckpts/sd35_large_grpo_ocr/transformer
+    prompt_path: data/ocr/train.txt
+    guided_cfg: 4.5
+  - name: pickscore
+    model_path: ckpts/sd35_large_grpo_pickscore/transformer
+    prompt_path: data/pickscore/train.txt
+    guided_cfg: 4.5
+
+# Reference for target extrapolation: the student's own pre-RL base.
+ref:
+  model_path: stabilityai/stable-diffusion-3.5-medium/transformer
+
+opd:
+  sampling_num_steps: 10
+  sde_type: cps
+  sde_noise_level: 0.0
+  sde_window_size: 2
+  sde_window_range: [0, 7]
+  loss_type: kl
+  kl_weight: 1.0
+  kl_noise0_uniform_weight: true
+  guided_cfg: 4.5
+  lambda_val: 1.25
+  cfg_scale: 1.0
+  kl_uncond_enable: false
+  log_image_every_n_steps: 100
+  num_images_to_log: 4
+  log_image_num_steps: 40
+  log_image_cfg_scale: 1.0
+
+data:
+  resolution: [1024, 1024]
+  dataloader:
+    num_workers: 2
+    drop_last: true
+
+train:
+  train_steps: 1500
+  micro_batch_size: 6
+  global_batch_size: 48
+  seed: 42
+  checkpoint:
+    output_dir: output/gfd_opd_sd35_large_to_medium
+    save_steps: 500
+    save_hf_weights: true
+  wandb:
+    enable: false
+    project: GFD-OPD
+    name: sd35_large_to_medium

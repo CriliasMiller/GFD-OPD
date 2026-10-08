@@ -1,0 +1,42 @@
+# Sample an SD3.5 Medium checkpoint over a prompt file.
+# bash train.sh tasks/gfd_opd/infer_sd35.py configs/gfd_opd/infer_sd35.yaml \
+#     --infer.checkpoint_path output/gfd_opd_sd35_large_to_medium/checkpoints/global_step_1500
+# For an HF export, point model.model_path at the hf_ckpt directory and leave checkpoint_path unset.
+
+model:
+  model_path: stabilityai/stable-diffusion-3.5-medium/transformer
+  vae_path: stabilityai/stable-diffusion-3.5-medium/vae
+  text_encoder_path: stabilityai/stable-diffusion-3.5-medium/text_encoder
+  text_encoder_2_path: stabilityai/stable-diffusion-3.5-medium/text_encoder_2
+  text_encoder_3_path: stabilityai/stable-diffusion-3.5-medium/text_encoder_3
+  clip_tokenizer_path: stabilityai/stable-diffusion-3.5-medium/tokenizer
+  clip_tokenizer_2_path: stabilityai/stable-diffusion-3.5-medium/tokenizer_2
+  t5_tokenizer_path: stabilityai/stable-diffusion-3.5-medium/tokenizer_3
+  scheduler_path: stabilityai/stable-diffusion-3.5-medium/scheduler
+  ops_implementation:
+    attn_implementation: flash_attention_2
+    moe_implementation: eager
+    cross_entropy_loss_implementation: eager
+    rms_norm_implementation: eager
+    swiglu_mlp_implementation: eager
+    rotary_pos_emb_implementation: eager
+    load_balancing_loss_implementation: eager
+  accelerator:
+    init_device: meta
+    gradient_checkpointing:
+      enable: false
+    fsdp_config:
+      fsdp_mode: fsdp2
+      mixed_precision:
+        enable: false
+
+infer:
+  prompt_path: configs/gfd_opd/eval_prompts.txt
+  output_dir: output/samples/sd35
+  checkpoint_path: null
+  num_steps: 40
+  resolution: [1024, 1024]
+  batch_size: 1
+  # A GFD-OPD student has guidance folded in: sample it with guidance_scale 1.0.
+  guidance_scale: 1.0
+  seed: 42

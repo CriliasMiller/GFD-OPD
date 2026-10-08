@@ -1,0 +1,95 @@
+# GFD-OPD: FLUX.2-dev 32B -> FLUX.2 Klein 4B.
+# Launch: bash train.sh tasks/gfd_opd/train_flux2.py configs/gfd_opd/flux2_32b_to_4b.yaml
+#
+# Paper recipe: guided_cfg 4.0, lambda_val 1.4 with the Klein 4B base as reference,
+# 10-step cps rollout with a 2-step window in [0, 7], noise level 0, 64 prompts per step
+# (micro_batch_size 4 x 8 GPUs x 2 accumulation), lr 5e-6 constant, 1500 steps.
+# The teacher is the base FLUX.2-dev model (no RL experts), so the three prompt sets are merged.
+
+model:
+  model_path: black-forest-labs/FLUX.2-klein-base-4B/transformer
+  vae_path: black-forest-labs/FLUX.2-klein-base-4B/vae
+  text_encoder_path: black-forest-labs/FLUX.2-klein-base-4B/text_encoder
+  text_tokenizer_path: black-forest-labs/FLUX.2-klein-base-4B/tokenizer
+  max_text_token_len: 512
+  hidden_states_layers: [9, 18, 27]
+  ops_implementation:
+    attn_implementation: flash_attention_2
+    moe_implementation: eager
+    cross_entropy_loss_implementation: eager
+    rms_norm_implementation: eager
+    swiglu_mlp_implementation: eager
+    rotary_pos_emb_implementation: eager
+    load_balancing_loss_implementation: eager
+  optimizer:
+    type: adamw
+    lr: 5.0e-6
+    lr_min: 1.0e-7
+    lr_start: 1.0e-8
+    lr_warmup_ratio: 0.05
+    lr_decay_style: constant
+    weight_decay: 0.01
+    max_grad_norm: 1.0
+  accelerator:
+    init_device: meta
+    gradient_checkpointing:
+      enable: true
+    fsdp_config:
+      fsdp_mode: fsdp2
+      mixed_precision:
+        enable: true
+        cast_forward_inputs: false
+
+teachers:
+  - name: flux2_dev
+    family: flux2
+    model_path: black-forest-labs/FLUX.2-dev/transformer
+    text_encoder_path: black-forest-labs/FLUX.2-dev/text_encoder
+    tokenizer_path: black-forest-labs/FLUX.2-dev/tokenizer
+    hidden_states_layers: [10, 20, 30]
+    max_text_token_len: 512
+    prompt_path:
+      - data/longtext/train.jsonl
+      - data/geneval/train_metadata.jsonl
+      - data/pickscore/train.txt
+
+ref:
+  model_path: black-forest-labs/FLUX.2-klein-base-4B/transformer
+
+opd:
+  sampling_num_steps: 10
+  sde_type: cps
+  sde_noise_level: 0.0
+  sde_window_size: 2
+  sde_window_range: [0, 7]
+  loss_type: kl
+  kl_weight: 1.0
+  kl_noise0_uniform_weight: true
+  guided_cfg: 4.0
+  lambda_val: 1.4
+  cfg_scale: 1.0
+  kl_uncond_enable: false
+  log_image_every_n_steps: 100
+  num_images_to_log: 4
+  log_image_num_steps: 40
+  log_image_cfg_scale: 1.0
+
+data:
+  resolution: [1024, 1024]
+  dataloader:
+    num_workers: 2
+    drop_last: true
+
+train:
+  train_steps: 1500
+  micro_batch_size: 4
+  global_batch_size: 64
+  seed: 42
+  checkpoint:
+    output_dir: output/gfd_opd_flux2_32b_to_4b
+    save_steps: 500
+    save_hf_weights: true
+  wandb:
+    enable: false
+    project: GFD-OPD
+    name: flux2_32b_to_4b

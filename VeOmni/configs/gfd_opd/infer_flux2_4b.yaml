@@ -1,0 +1,42 @@
+# Sample a FLUX.2 Klein 4B checkpoint over a prompt file.
+# bash train.sh tasks/gfd_opd/infer_flux2.py configs/gfd_opd/infer_flux2_4b.yaml \
+#     --infer.checkpoint_path output/gfd_opd_flux2_32b_to_4b/checkpoints/global_step_1500
+# FLUX.2-dev teacher: --model.family flux2 --model.model_path .../FLUX.2-dev/transformer
+#   --model.text_encoder_path .../FLUX.2-dev/text_encoder --model.text_tokenizer_path .../FLUX.2-dev/tokenizer
+#   --model.hidden_states_layers 10 20 30 --infer.guidance_mode distilled --infer.guidance_scale 4.0
+
+model:
+  model_path: black-forest-labs/FLUX.2-klein-base-4B/transformer
+  vae_path: black-forest-labs/FLUX.2-klein-base-4B/vae
+  text_encoder_path: black-forest-labs/FLUX.2-klein-base-4B/text_encoder
+  text_tokenizer_path: black-forest-labs/FLUX.2-klein-base-4B/tokenizer
+  max_text_token_len: 512
+  hidden_states_layers: [9, 18, 27]
+  family: klein
+  ops_implementation:
+    attn_implementation: flash_attention_2
+    moe_implementation: eager
+    cross_entropy_loss_implementation: eager
+    rms_norm_implementation: eager
+    swiglu_mlp_implementation: eager
+    rotary_pos_emb_implementation: eager
+    load_balancing_loss_implementation: eager
+  accelerator:
+    init_device: meta
+    gradient_checkpointing:
+      enable: false
+    fsdp_config:
+      fsdp_mode: fsdp2
+      mixed_precision:
+        enable: false
+
+infer:
+  prompt_path: configs/gfd_opd/eval_prompts.txt
+  output_dir: output/samples/flux2_4b
+  checkpoint_path: null
+  num_steps: 40
+  resolution: [1024, 1024]
+  batch_size: 1
+  guidance_scale: 1.0
+  guidance_mode: cfg
+  seed: 42
