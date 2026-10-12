@@ -281,7 +281,7 @@ def main():
             grid_cpu, prompts, rollout_latents = last_batch
             student.eval()
             with torch.no_grad():
-                if opd.log_image_cfg_scale > 1.0 and not (opd.rollout_cfg or opd.guided):
+                if opd.log_image_cfg_scale > 1.0 and not opd.rollout_cfg:
                     embeds, pooled = text_encoder.encode(prompts)
                     final = ode_sample(
                         student,

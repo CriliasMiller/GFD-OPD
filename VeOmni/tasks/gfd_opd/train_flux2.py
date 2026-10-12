@@ -291,7 +291,7 @@ def main():
             grid, prompts, embeds, neg_embeds, seq_params, rollout_latents = last_batch
             student.eval()
             with torch.no_grad():
-                if opd.log_image_cfg_scale > 1.0 and not (opd.rollout_cfg or opd.guided):
+                if opd.log_image_cfg_scale > 1.0 and not opd.rollout_cfg:
                     if neg_embeds is None:
                         neg_embeds = packed(text_encoder.encode([""]).expand(len(prompts), -1, -1))
                     final = ode_sample(

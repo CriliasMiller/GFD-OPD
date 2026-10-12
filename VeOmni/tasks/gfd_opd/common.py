@@ -149,13 +149,6 @@ def opd_step_loss(
     """
     lam = opd.lambda_val
 
-    if opd.pdm_enable:
-        e_pos = _mse(v_s_cond, v_t_cond)
-        e_dir = _mse(v_s_cond - v_s_uncond, v_t_cond - v_t_uncond)
-        info["pdm_pos"].append(e_pos.detach())
-        info["pdm_dir"].append(e_dir.detach())
-        return opd.kl_weight * (e_pos + opd.pdm_lambda * e_dir)
-
     if opd.guided:
         v_t = compose_cfg(v_t_cond, v_t_uncond, guided_cfg)
         v_s = v_s_cond

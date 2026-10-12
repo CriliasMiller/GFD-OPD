@@ -79,7 +79,7 @@ opd:
   log_image_every_n_steps: 100
   num_images_to_log: 4
   log_image_num_steps: 40
-  log_image_cfg_scale: 1.0
+  log_image_cfg_scale: 2.0
 
 data:
   resolution: [1024, 1024]

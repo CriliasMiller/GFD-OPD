@@ -37,6 +37,5 @@ infer:
   num_steps: 40
   resolution: [1024, 1024]
   batch_size: 1
-  # A GFD-OPD student has guidance folded in: sample it with guidance_scale 1.0.
-  guidance_scale: 1.0
+  guidance_scale: 2.0
   seed: 42

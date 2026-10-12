@@ -23,18 +23,16 @@ class OpdArguments:
 
     # Baselines. cfg_scale > 1 with kl_uncond_enable runs DiffusionOPD: CFG rollout plus KL on the
     # CFG-composed velocity. split_uncond_kl replaces that with KL(cond) + uncond_kl_weight * KL(uncond).
-    # pdm_enable replaces the KL with ||v_s^c - v_t^c||^2 + pdm_lambda ||(v_s^c - v_s^u) - (v_t^c - v_t^u)||^2.
     cfg_scale: float = 1.0
     kl_uncond_enable: bool = False
     split_uncond_kl: bool = False
     uncond_kl_weight: float = 1.0
-    pdm_enable: bool = False
-    pdm_lambda: float = 2.0
 
     log_image_every_n_steps: int = 0
     num_images_to_log: int = 4
     log_image_num_steps: int = 40
-    log_image_cfg_scale: float = 1.0
+    # Guidance used for the logged samples. A GFD-OPD student is deployed at w = 2 (paper §3.1).
+    log_image_cfg_scale: float = 2.0
 
     def __post_init__(self):
         if self.loss_type not in ("kl", "velocity_mse"):
@@ -48,8 +46,6 @@ class OpdArguments:
                 raise ValueError(
                     "guided_cfg > 1 folds CFG into the student; use cfg_scale 1 and kl_uncond_enable false."
                 )
-        if self.pdm_enable and not self.rollout_cfg:
-            raise ValueError("pdm_enable needs kl_uncond_enable true and cfg_scale > 1.")
         if self.split_uncond_kl and not self.rollout_cfg:
             raise ValueError("split_uncond_kl needs kl_uncond_enable true and cfg_scale > 1.")
 
@@ -63,7 +59,7 @@ class OpdArguments:
 
     @property
     def train_cfg_composed(self) -> bool:
-        return self.rollout_cfg and not self.split_uncond_kl and not self.pdm_enable
+        return self.rollout_cfg and not self.split_uncond_kl
 
     @property
     def use_ref(self) -> bool:
@@ -151,7 +147,8 @@ class SampleArguments:
     num_steps: int = 40
     resolution: List[int] = field(default_factory=lambda: [1024, 1024])
     batch_size: int = 1
-    guidance_scale: float = 1.0
+    # Deployment guidance of a GFD-OPD student (paper §3.1: w = 2). Base models want their usual scale.
+    guidance_scale: float = 2.0
     # FLUX.2-dev only: "distilled" feeds guidance_scale to the model's guidance embedder in one
     # forward; "cfg" runs cond + uncond forwards like the Klein models.
     guidance_mode: str = "cfg"

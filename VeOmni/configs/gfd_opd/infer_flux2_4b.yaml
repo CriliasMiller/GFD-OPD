@@ -37,6 +37,6 @@ infer:
   num_steps: 40
   resolution: [1024, 1024]
   batch_size: 1
-  guidance_scale: 1.0
+  guidance_scale: 2.0
   guidance_mode: cfg
   seed: 42
